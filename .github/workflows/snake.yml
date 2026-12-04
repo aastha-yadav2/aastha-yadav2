@@ -1,4 +1,4 @@
-name: Generate Snake Animation
+name: Generate Snake and Activity Graph
 
 on:
   schedule:
@@ -22,6 +22,91 @@ jobs:
           outputs: |
             dist/github-snake.svg?color_snake=#0077b6&color_dots=#e2f6fb,#a5f3fc,#22d3ee,#06b6d4,#0e7490
             dist/github-snake-dark.svg?palette=github-dark&color_snake=#00f5ff&color_dots=#0d1b2a,#0e4f63,#0891b2,#22d3ee,#7df9ff
+
+      - name: Generate neon activity graph
+        env:
+          GH_USER: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > activity_graph.py <<'PYEOF'
+          import json, os, sys, urllib.request, datetime
+
+          login = os.environ.get("GH_USER", "aastha-yadav2")
+          token = os.environ.get("GITHUB_TOKEN", "")
+          DAYS = 45
+
+          def fetch():
+              q = """query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}}}}"""
+              req = urllib.request.Request("https://api.github.com/graphql",
+                  data=json.dumps({"query": q, "variables": {"login": login}}).encode(),
+                  headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"})
+              d = json.load(urllib.request.urlopen(req))
+              cal = d["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+              days = [x for w in cal["weeks"] for x in w["contributionDays"]]
+              return days, cal["totalContributions"]
+
+          if False:
+              import random
+              base = datetime.date(2026, 10, 1)
+              days = [{"date": str(base + datetime.timedelta(i)), "contributionCount": random.choice([0,0,1,2,4,7,3,0,5])} for i in range(80)]
+              total = sum(x["contributionCount"] for x in days)
+          else:
+              days, total = fetch()
+
+          days = days[-DAYS:]
+          W, H = 850, 320
+          L, R, T, B = 60, 30, 85, 55
+          cw, ch = W - L - R, H - T - B
+          mx = max(5, max(x["contributionCount"] for x in days))
+          step = cw / (len(days) - 1)
+          pts = [(L + i * step, T + ch - (x["contributionCount"] / mx) * ch) for i, x in enumerate(days)]
+
+          def smooth(p):
+              d = f"M{p[0][0]:.1f},{p[0][1]:.1f}"
+              for i in range(1, len(p)):
+                  x0, y0 = p[i-1]; x1, y1 = p[i]; cx = (x0 + x1) / 2
+                  d += f" C{cx:.1f},{y0:.1f} {cx:.1f},{y1:.1f} {x1:.1f},{y1:.1f}"
+              return d
+
+          line = smooth(pts)
+          area = line + f" L{pts[-1][0]:.1f},{T+ch} L{pts[0][0]:.1f},{T+ch} Z"
+
+          grid = ""
+          for i in range(5):
+              y = T + ch * i / 4
+              v = round(mx * (1 - i / 4))
+              grid += f'<line x1="{L}" y1="{y:.1f}" x2="{W-R}" y2="{y:.1f}" stroke="#12354a" stroke-dasharray="4 6"/>'
+              grid += f'<text x="{L-12}" y="{y+4:.1f}" text-anchor="end" fill="#7dd3fc" font-size="11" opacity="0.7">{v}</text>'
+
+          labels = ""
+          for i in range(0, len(days), 7):
+              dt = datetime.date.fromisoformat(days[i]["date"])
+              labels += f'<text x="{pts[i][0]:.1f}" y="{H-25}" text-anchor="middle" fill="#7dd3fc" font-size="11" opacity="0.7">{dt.strftime("%b %d")}</text>'
+
+          dots = ""
+          for i, (x, y) in enumerate(pts):
+              if days[i]["contributionCount"] > 0:
+                  dots += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="#ffffff" filter="url(#n)" opacity="0"><animate attributeName="opacity" from="0" to="1" begin="{1.2 + i*0.03:.2f}s" dur="0.4s" fill="freeze"/><title>{days[i]["date"]}: {days[i]["contributionCount"]}</title></circle>'
+
+          svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="Segoe UI, Arial, sans-serif">
+          <defs>
+          <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00F5FF" stop-opacity="0.45"/><stop offset="1" stop-color="#00F5FF" stop-opacity="0"/></linearGradient>
+          <linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="0.5" stop-color="#00F5FF"/><stop offset="1" stop-color="#5EEAD4"/></linearGradient>
+          <filter id="n" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <rect x="1" y="1" width="{W-2}" height="{H-2}" rx="16" fill="#0d1b2a" stroke="#00F5FF" stroke-opacity="0.55"/>
+          <text x="{L}" y="42" fill="#00F5FF" font-size="22" font-weight="700" filter="url(#n)">Contribution Activity</text>
+          <text x="{L}" y="64" fill="#bde0fe" font-size="13">Last {len(days)} days  •  {total} contributions in the past year</text>
+          {grid}{labels}
+          <path d="{area}" fill="url(#a)" opacity="0"><animate attributeName="opacity" from="0" to="1" begin="0.6s" dur="1.2s" fill="freeze"/></path>
+          <path d="{line}" fill="none" stroke="url(#l)" stroke-width="3" stroke-linecap="round" filter="url(#n)" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" dur="2.2s" fill="freeze"/></path>
+          {dots}
+          </svg>'''
+          os.makedirs("dist", exist_ok=True)
+          open("dist/activity-graph.svg", "w").write(svg)
+          print("ok", len(svg))
+          PYEOF
+          python3 activity_graph.py
 
       - name: Push to the output branch
         uses: crazy-max/ghaction-github-pages@v3.1.0
