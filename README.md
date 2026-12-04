@@ -1,7 +1,4 @@
-<!-- Animated header -->
-<p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00F5FF,50:0077B6,100:03045E&height=220&section=header&text=Aastha%20Yadav&fontSize=55&fontAlignY=36&animation=fadeIn&desc=Data%20Scientist%20%7C%20AI%20%26%20ML%20Enthusiast&descSize=20&descAlignY=58" width="100%" />
-</p>
+
 
 <!-- Intro: text on the left, animated photo on the right -->
 <table align="center" width="100%" border="0">
