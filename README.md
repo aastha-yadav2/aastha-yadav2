@@ -188,12 +188,7 @@
 </p>
 
 <p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=aastha-yadav2&theme=react-dark&bg_color=0d1b2a&color=00f5ff&line=38bdf8&point=ffffff&area=true&area_color=00f5ff&hide_border=true" alt="Aastha's Contribution Activity" width="100%" />
-</p>
-
-<!-- Backup heatmap: always loads even if the graph above is slow or down -->
-<p align="center">
-  <img src="https://ghchart.rshah.org/00D4FF/aastha-yadav2" alt="Contribution heatmap" width="85%" />
+  <img src="https://raw.githubusercontent.com/aastha-yadav2/aastha-yadav2/output/activity-graph.svg" alt="Aastha's Contribution Activity" width="100%" />
 </p>
 
 <p align="center">
